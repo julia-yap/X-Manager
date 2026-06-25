@@ -35,7 +35,9 @@ class Tweet:
             with request.urlopen(req) as res:
                 html = res.read().decode("utf-8")
                 html_data = json.loads(html)
-                accessible = (
+                accessible = bool(
+                    html_data["data"]["tweetResult"]
+                    and
                     html_data["data"]["tweetResult"]["result"]["__typename"]
                     != "TweetUnavailable"
                 )
@@ -60,8 +62,17 @@ class Tweet:
             with request.urlopen(req) as res:
                 html = res.read().decode("utf-8")
                 html_data = json.loads(html)
-                success = html_data["data"]["favorite_tweet"] == "Done"
-                return success
+                
+                if "errors" in html_data: 
+                    first_error = html_data["errors"][0]
+                    error_code = first_error["code"]
+                    error_message = first_error["message"]
+                    
+                    if error_code == 139: return True
+                    else: raise RuntimeError(f"X API Error ({error_code}): {error_message}")
+                
+                success = html_data.get("data", {}).get("favorite_tweet", "")
+                return success == "Done"
 
         except error.HTTPError as e:
             print(f"HTTP Error Status: {e.code}")
